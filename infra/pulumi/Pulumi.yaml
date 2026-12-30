@@ -1,0 +1,10 @@
+name: portfolio
+description: rileywebb.dev's Cloudflare setup
+runtime:
+  name: nodejs
+  options:
+    packagemanager: pnpm
+    # TypeScript runs through tsx, as in autorouter's and mergepond's infra/pulumi.
+    typescript: false
+    nodeargs: --import tsx
+main: src/index.ts

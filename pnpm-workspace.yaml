@@ -1,0 +1,9 @@
+packages:
+  - infra/pulumi
+
+# pnpm runs install scripts only for these: wrangler's toolchain and Pulumi's protobufjs.
+onlyBuiltDependencies:
+  - esbuild
+  - protobufjs
+  - sharp
+  - workerd

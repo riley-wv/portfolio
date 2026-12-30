@@ -1,0 +1,6 @@
+encryptionsalt: v1:qELH3psPwnM=:v1:xVK9yGUH4Yy53MkY:v85hwJqacfJOmU+ayoPWVF4B8l9j6A==
+config:
+  portfolio:cloudflareAccountId:
+    secure: v1:YJnd2o12xCNFkyBp:zkSv7qC38TaDXZHHtvmY0NC+DOubtac3dkrHA8XF6vDU03kkYiPQe3FF+ZKMTLfh
+  portfolio:cloudflareZoneId:
+    secure: v1:f6JP+zeoR5Ohm704:hgbuSoNrbKgv2V0BNfO2GItB/Sum78rPxVscCFFhVQT9wxf9gwPpnhyeifc1DSMs
