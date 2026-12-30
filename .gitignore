@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.dev/
+.DS_Store
+.taste-skill/
+.mergepond.local.toml
+.wrangler/
+# Old drafts, kept on this machine only: their wording is out of date and this repository is public.
+designs-v2/

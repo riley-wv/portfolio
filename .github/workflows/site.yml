@@ -1,0 +1,86 @@
+# Checks every pull request. A push to main is checked too, then deployed: first Cloudflare
+# through Pulumi (infra/pulumi), then the site with wrangler.
+#
+# Nothing deploys until the repository variable DEPLOY is `true` (infra/pulumi/README.md,
+# "First time"). The "production" environment holds the secrets and allows only main, so a pull
+# request never gets them.
+name: Site
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm --filter @portfolio/infra typecheck
+      - run: pnpm --filter @portfolio/infra test
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://rileywebb.dev
+    # One at a time, never cancelled halfway.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      # No secret is in the environment while dependencies install.
+      - run: pnpm install --frozen-lockfile
+      - uses: pulumi/actions@v7 # no command: installs the CLI
+
+      # This repository's logs are public, so anything shaped like a Cloudflare id is taken out.
+      - name: Cloudflare
+        env:
+          PULUMI_STATE_ACCESS_KEY_ID: ${{ secrets.PULUMI_STATE_ACCESS_KEY_ID }}
+          PULUMI_STATE_SECRET_ACCESS_KEY: ${{ secrets.PULUMI_STATE_SECRET_ACCESS_KEY }}
+          PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -o pipefail
+          bash infra/pulumi/scripts/run.sh pulumi login >/dev/null
+          bash infra/pulumi/scripts/deploy.sh up --color never 2>&1 | sed -u -E 's/[0-9a-f]{32}/[id]/g'
+
+      - name: Site
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: pnpm run deploy
+
+      # A new address can take a few minutes to get its certificate.
+      - name: Check it answers
+        run: |
+          curl -fsS --retry 12 --retry-delay 15 --retry-all-errors -o /dev/null https://rileywebb.dev/
+          curl -fsSL --retry 12 --retry-delay 15 --retry-all-errors -o /dev/null https://www.rileywebb.dev/
